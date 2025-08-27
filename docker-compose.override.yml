@@ -1,0 +1,22 @@
+services:
+  nginx:
+    ports:
+      - "8080:80"
+      - "443:443"
+    environment:
+      # чтобы /docker-entrypoint.d/20-envsubst-on-templates.sh писал в conf.d
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx/conf.d
+    volumes:
+      # шаблон для envsubst
+      - ./nginx/conf.d/app.conf.template:/etc/nginx/templates/app.conf.template:ro
+
+      # статика WebApp
+      - ./webapp:/usr/share/nginx/html:ro
+
+      # TLS/челленджи
+      - ./nginx/ssl:/etc/letsencrypt
+      - certbot-challenges:/var/www/certbot
+
+      # ВАЖНО: делаем /etc/nginx/conf.d writable (перебиваем прежний read-only маунт)
+      - type: tmpfs
+        target: /etc/nginx/conf.d

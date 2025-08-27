@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Atlant WebApp</title>
+<form id="report" enctype="multipart/form-data" style="display:grid;gap:.5rem;max-width:420px">
+  <label>Тип отчёта:
+    <select name="report_type">
+      <option value="z">Z-отчёт (фото)</option>
+      <option value="file">Файловый отчёт</option>
+      <option value="text">Текстовый отчёт</option>
+      <option value="meal">Заявка на питание</option>
+    </select>
+  </label>
+  <input type="text" name="text" placeholder="Текст (если нужно)">
+  <input type="file" name="files" multiple>
+  <button type="submit">Отправить</button>
+</form>
+<script>
+  const tg = window.Telegram?.WebApp; tg && tg.ready();
+  document.getElementById('report').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const telegramId = tg?.initDataUnsafe?.user?.id;
+    if (!telegramId) { alert('Не удалось определить telegram_id'); return; }
+    fd.append('telegram_id', telegramId);
+    const res = await fetch('/api/webapp/upload', { method: 'POST', body: fd });
+    if (res.ok) { tg && tg.close(); } else { alert('Ошибка: ' + await res.text()); }
+  });
+</script>

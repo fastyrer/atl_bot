@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Atlant — форма отправки отчёта</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0f1115);
+      --text: var(--tg-theme-text-color, #eaeef3);
+      --hint: var(--tg-theme-hint-color, #8b93a7);
+      --link: var(--tg-theme-link-color, #5ea3ff);
+      --btn: var(--tg-theme-button-color, #2a69ff);
+      --btn-text: var(--tg-theme-button-text-color, #fff);
+      --sec-bg: var(--tg-theme-secondary-bg-color, #151a21);
+      --error: #ff6b6b;
+      --ok: #36c36c;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, 'Noto Sans', 'Helvetica Neue', Arial, 'Apple Color Emoji', 'Segoe UI Emoji'; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .container { max-width: 720px; margin: 18px auto 28px; padding: 0 14px; }
+    .card { background: var(--sec-bg); border-radius: var(--radius); padding: 18px; box-shadow: 0 6px 30px rgba(0,0,0,.25); }
+    h1 { margin: 0 0 10px; font-size: 24px; }
+    .badge { display: inline-block; font-size: 12px; color: var(--bg); background: var(--hint); border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+    .muted { color: var(--hint); font-size: 14px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 14px 0 12px; }
+    .tab { border: 1px solid rgba(255,255,255,.08); background: #11151c; color: var(--text); padding: 10px 12px; border-radius: 10px; cursor: pointer; text-align: center; }
+    .tab.active { background: var(--btn); color: var(--btn-text); border-color: transparent; }
+    .field { margin: 12px 0; }
+    label { display:block; margin-bottom:6px; color: var(--hint); font-size:14px; }
+    textarea, input[type="text"], input[type="file"] {
+      width: 100%; border: 1px solid rgba(255,255,255,.08); background: #0e131a; color: var(--text);
+      padding: 12px; border-radius: 10px;
+    }
+    textarea { min-height: 140px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+    button[type="submit"] {
+      background: var(--btn); color: var(--btn-text); border: none; padding: 12px 16px; border-radius: 10px; cursor: pointer; font-weight: 600;
+    }
+    button[disabled] { opacity:.6; cursor:not-allowed; }
+    .help { margin-top: 10px; font-size: 13px; color: var(--hint); }
+    .alert { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+    .alert.ok { background: rgba(54,195,108,.1); color: var(--ok); }
+    .alert.err{ background: rgba(255,107,107,.1); color: var(--error); }
+    .hidden { display:none !important; }
+    .footer { text-align:center; color: var(--hint); margin-top: 18px; font-size: 12px; }
+    a { color: var(--link); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Atlant — форма отправки отчёта <span class="badge">WebApp</span></h1>
+      <p class="muted">Откройте из чата с ботом — мы автоматически определим ваш Telegram ID.</p>
+
+      <div class="tabs" role="tablist" aria-label="Тип отчёта">
+        <button class="tab active" data-tab="text"   type="button">Текст</button>
+        <button class="tab"         data-tab="photo"  type="button">Фото</button>
+        <button class="tab"         data-tab="doc"    type="button">Документ</button>
+      </div>
+
+      <form id="reportForm" enctype="multipart/form-data" method="post" action="/api/webapp/upload">
+        <input type="hidden" name="telegram_id" id="telegram_id" />
+        <input type="hidden" name="report_type" id="report_type" value="text" />
+
+        <!-- Текст -->
+        <div id="pane-text" class="pane">
+          <div class="field">
+            <label for="text">Текст</label>
+            <textarea id="text" name="text" placeholder="Опишите суть задачи / проблему / отчёт..."></textarea>
+          </div>
+        </div>
+
+        <!-- Фото -->
+        <div id="pane-photo" class="pane hidden">
+          <div class="field">
+            <label for="photo">Файл изображения</label>
+            <input id="photo" name="photo" type="file" accept="image/*" />
+          </div>
+          <div class="field">
+            <label for="caption1">Подпись (необязательно)</label>
+            <input id="caption1" type="text" placeholder="Короткое описание к фото" />
+          </div>
+        </div>
+
+        <!-- Документ -->
+        <div id="pane-doc" class="pane hidden">
+          <div class="field">
+            <label for="document">Файл документа</label>
+            <input id="document" name="document" type="file" />
+          </div>
+          <div class="field">
+            <label for="caption2">Подпись (необязательно)</label>
+            <input id="caption2" type="text" placeholder="Короткое описание к документу" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="help">Отправляя форму, вы подтверждаете корректность данных.</div>
+          <button id="submitBtn" type="submit" disabled>Отправить</button>
+        </div>
+
+        <div id="msg" class="alert hidden"></div>
+        <div id="openHint" class="help hidden">Не удалось определить ваш Telegram ID. Откройте форму из чата кнопкой «Открыть форму».</div>
+      </form>
+    </div>
+
+    <div class="footer">@Atlant1239_Bot</div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    tg?.ready?.();
+    tg?.expand?.();
+
+    const $ = s => document.querySelector(s);
+    const show = (el, v=true) => el.classList.toggle('hidden', !v);
+
+    function setActiveTab(tab) {
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      show($('#pane-text'),  tab === 'text');
+      show($('#pane-photo'), tab === 'photo');
+      show($('#pane-doc'),   tab === 'doc');
+
+      $('#report_type').value = tab === 'text' ? 'text' : (tab === 'photo' ? 'photo' : 'document');
+
+      $('#text').required     = (tab === 'text');
+      $('#photo').required    = (tab === 'photo');
+      $('#document').required = (tab === 'doc');
+
+      if (tab !== 'photo')   $('#photo').value = '';
+      if (tab !== 'doc')     $('#document').value = '';
+    }
+
+    document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => setActiveTab(btn.dataset.tab)));
+
+    const idInput   = $('#telegram_id');
+    const submitBtn = $('#submitBtn');
+    const msg       = $('#msg');
+    const openHint  = $('#openHint');
+
+    function resolveTelegramId() {
+      let id = null;
+      if (tg?.initDataUnsafe?.user?.id) id = tg.initDataUnsafe.user.id;
+      if (!id) {
+        const m = /[?&]tg_id=(\d+)/.exec(location.search);
+        if (m) id = m[1];
+      }
+      if (id) { idInput.value = String(id); submitBtn.disabled = false; show(openHint,false); }
+      else    { submitBtn.disabled = true;  show(openHint,true); }
+    }
+    resolveTelegramId();
+    setActiveTab('text');
+
+    $('#reportForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      show(msg, false); msg.className = 'alert hidden'; msg.textContent = '';
+
+      if (!idInput.value) { resolveTelegramId(); return; }
+
+      const form = e.currentTarget;
+      const fd = new FormData();
+
+      // активный тип
+      const type = $('#report_type').value;
+      fd.set('type', type);          // совместимость
+      fd.set('report_type', type);   // наше поле
+      fd.set('telegram_id', idInput.value);
+
+      // кладём только нужные поля и — ВАЖНО — файл вручную
+      if (type === 'text') {
+        const text = ($('#text').value || '').trim();
+        if (!text) { msg.className='alert err'; msg.textContent='Введите текст отчёта.'; show(msg,true); return; }
+        fd.set('text', text);
+      }
+      if (type === 'photo') {
+        const file = $('#photo').files[0];
+        if (!file) { msg.className='alert err'; msg.textContent='Выберите файл изображения.'; show(msg,true); return; }
+        fd.append('photo', file, file.name);
+        const cap = ($('#caption1').value || '').trim();
+        if (cap) fd.set('caption', cap);
+      }
+      if (type === 'document') {
+        const file = $('#document').files[0];
+        if (!file) { msg.className='alert err'; msg.textContent='Выберите файл документа.'; show(msg,true); return; }
+        fd.append('document', file, file.name);
+        const cap = ($('#caption2').value || '').trim();
+        if (cap) fd.set('caption', cap);
+      }
+
+      submitBtn.disabled = true;
+      try {
+        const resp = await fetch(form.action, { method: 'POST', body: fd });
+        const text = await resp.text();
+        let data; try { data = JSON.parse(text); } catch { data = { raw: text }; }
+
+        if (resp.ok && (data?.ok === true || data?.status === 'ok')) {
+          msg.className = 'alert ok';
+          msg.textContent = 'Отчёт отправлен ✅';
+          form.reset();
+          if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+        } else {
+          msg.className = 'alert err';
+          msg.textContent = 'Ошибка: ' + (data?.detail || text || 'неизвестно');
+          if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+        }
+      } catch (err) {
+        msg.className = 'alert err';
+        msg.textContent = 'Сбой сети: ' + err;
+        if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+      } finally {
+        show(msg, true);
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
